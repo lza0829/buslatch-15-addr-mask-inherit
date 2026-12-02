@@ -4,9 +4,13 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
+from app.modules import 地址掩码继承
+
 
 class 闩异常(Exception):
-    pass
+    def __init__(self, 消息: str, 错码: str = ""):
+        super().__init__(消息)
+        self.错码 = 错码
 
 
 def 现在() -> str:
@@ -72,11 +76,12 @@ CREATE TABLE IF NOT EXISTS 冲突账 (
 );
 """
     )
+    地址掩码继承.初始化(c)
 
 
 def 演示复位(c) -> dict:
     初始化(c)
-    for t in ("冲突账", "会话廊", "租约簿", "外设册", "总线台", "板卡册"):
+    for t in ("继承证", "掩码册", "册序", "冲突账", "会话廊", "租约簿", "外设册", "总线台", "板卡册"):
         c.execute(f"DELETE FROM {t}")
     ts = 现在()
     c.execute("INSERT INTO 板卡册(板号,名,入册时) VALUES(?,?,?)", ("板甲", "主控板甲", ts))
@@ -103,6 +108,7 @@ def 演示复位(c) -> dict:
             "INSERT INTO 外设册(外设号,板号,总线键,名,地址摘要,入册时) VALUES(?,?,?,?,?,?)",
             (号, 板, 键, 名, 址, ts),
         )
+    地址掩码继承.演示复位(c)
     c.commit()
     return 总览(c)
 
@@ -123,6 +129,12 @@ def 开会话(c, 外设号: str, 幂等键: str = "") -> dict:
     p = c.execute("SELECT * FROM 外设册 WHERE 外设号=?", (外设号,)).fetchone()
     if not p:
         raise 闩异常("外设不存在")
+    # 继承湾专属闸口：空掩码可开红、剪证再开红、对拍不上红；先于幂等回放，
+    # 剪证后再开即使用同幂等键也不得维持可开绿。
+    try:
+        地址掩码继承.开会话闸(c, 外设号)
+    except 地址掩码继承.掩码异常 as e:
+        raise 闩异常(str(e), e.错码) from e
     if 幂等键:
         old = c.execute(
             "SELECT * FROM 会话廊 WHERE 幂等键=? AND 态='开'", (幂等键,)
@@ -243,10 +255,13 @@ def 核证(c) -> dict:
         bus = c.execute("SELECT * FROM 总线台 WHERE 总线键=?", (t["总线键"],)).fetchone()
         if not bus or bus["占用态"] != "占用" or bus["持有租约"] != t["租约号"]:
             问题.append(f"有效租约{t['租约号']}未反映在总线占用")
+    继承面 = 地址掩码继承.继承核证(c)
+    问题.extend(继承面["问题"])
     return {
         "核对位": len(问题) == 0,
         "问题": 问题,
         "占用总线数": len(占用),
         "开会话数": len(开),
         "有效租约数": len(租),
+        "继承面": 继承面,
     }

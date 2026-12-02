@@ -2,13 +2,18 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.db import 连接
-from app.modules import 总线外设闩
+from app.modules import 总线外设闩, 地址掩码继承
 
 api = APIRouter()
 
 
 def 行(r):
     return dict(r) if r is not None else None
+
+
+def 闩拒(e: 总线外设闩.闩异常) -> HTTPException:
+    # 错码（如 掩码未继承）与消息同屏
+    return HTTPException(409, {"错码": getattr(e, "错码", "") or "闩失败", "消息": str(e)})
 
 
 @api.get("/健康")
@@ -81,6 +86,72 @@ def 列冲突():
     return rows
 
 
+@api.get("/掩码册")
+def 列掩码():
+    c = 连接()
+    rows = [行(r) for r in c.execute("SELECT * FROM 掩码册 ORDER BY 外设号").fetchall()]
+    c.close()
+    return rows
+
+
+@api.get("/继承证")
+def 列证据():
+    c = 连接()
+    rows = [行(r) for r in c.execute("SELECT * FROM 继承证 ORDER BY 证据号").fetchall()]
+    c.close()
+    return rows
+
+
+@api.get("/继承核证")
+def 继承核证页():
+    c = 连接()
+    try:
+        return 地址掩码继承.继承核证(c)
+    finally:
+        c.close()
+
+
+class 入册入(BaseModel):
+    外设号: str
+    板号: str
+    总线键: str
+    名: str
+    地址摘要: str
+    掩码: str | None = None
+    父外设号: str = ""
+    证据号: str | None = None  # 账本内部序列，外送即整拒
+
+
+@api.post("/外设册/入册")
+def 入册口(body: 入册入):
+    c = 连接()
+    try:
+        return 地址掩码继承.入册(
+            c, body.外设号, body.板号, body.总线键, body.名, body.地址摘要,
+            body.掩码, body.父外设号, body.证据号,
+        )
+    except 地址掩码继承.掩码异常 as e:
+        raise HTTPException(409, {"错码": e.错码, "消息": str(e)}) from e
+    finally:
+        c.close()
+
+
+class 父掩码改入(BaseModel):
+    父外设号: str
+    新掩码: str
+
+
+@api.post("/父掩码改")
+def 父掩码改口(body: 父掩码改入):
+    c = 连接()
+    try:
+        return 地址掩码继承.父掩码改(c, body.父外设号, body.新掩码)
+    except 地址掩码继承.掩码异常 as e:
+        raise HTTPException(409, {"错码": e.错码, "消息": str(e)}) from e
+    finally:
+        c.close()
+
+
 class 开会话入(BaseModel):
     外设号: str
     幂等键: str = ""
@@ -92,7 +163,7 @@ def 开会话(body: 开会话入):
     try:
         return 总线外设闩.开会话(c, body.外设号, body.幂等键)
     except 总线外设闩.闩异常 as e:
-        raise HTTPException(409, str(e)) from e
+        raise 闩拒(e) from e
     finally:
         c.close()
 
@@ -107,7 +178,7 @@ def 关会话(body: 关会话入):
     try:
         return 总线外设闩.关会话(c, body.会话号)
     except 总线外设闩.闩异常 as e:
-        raise HTTPException(409, str(e)) from e
+        raise 闩拒(e) from e
     finally:
         c.close()
 
@@ -127,7 +198,7 @@ def 演示占线():
     try:
         return 总线外设闩.演示占线(c)
     except 总线外设闩.闩异常 as e:
-        raise HTTPException(409, str(e)) from e
+        raise 闩拒(e) from e
     finally:
         c.close()
 

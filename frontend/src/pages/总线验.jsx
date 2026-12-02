@@ -18,6 +18,13 @@ export default function 总线验() {
             <div className="格项"><b>{v.开会话数}</b><span>开会话数</span></div>
             <div className="格项"><b>{v.有效租约数}</b><span>有效租约数</span></div>
           </div>
+          {v.继承面 && (
+            <p className={v.继承面.核对位 ? "通" : "断"}>
+              继承面：{v.继承面.核对位 ? "父子掩码对拍通过" : `核对位失败 · 错码 ${v.继承面.错码}`}
+              {`（继承子 ${v.继承面.继承子数} / 缺口 ${v.继承面.缺口数}）`}
+            </p>
+          )}
+          {!!v.继承面?.问题?.length && <pre className="码">{v.继承面.问题.join("\n")}</pre>}
           {!!v.问题?.length && <pre className="码">{v.问题.join("\n")}</pre>}
         </>
       )}
